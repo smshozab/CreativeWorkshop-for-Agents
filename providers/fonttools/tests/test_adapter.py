@@ -103,6 +103,16 @@ class FontToolsTests(unittest.TestCase):
                     self.assertEqual(len(subset.getGlyphOrder()), 2)
         self.assertIn("'Z'", self.invoke("font.subset.characters@1", font, {"text": "Z"})["error"]["message"])
 
+    def test_coverage_skips_characters_that_need_no_glyph(self):
+        # a line break, a tab, a non-joiner and a variation selector, none of them in the font
+        for text, missing in (("A\nB\r\n\tC", []), ("A\u200cB\ufe0f", []), ("A\n\u4f60\u200c", ["\u4f60"])):
+            with self.subTest(text=text):
+                coverage = self.outputs("font.inspect.coverage@1", settings={"text": text})
+                with open(coverage["path"], encoding="utf-8") as f:
+                    report = json.load(f)
+                self.assertEqual((report["missing"], report["all_covered"]), (missing, not missing))
+                self.assertEqual(coverage["props"]["all_covered"], not missing)
+
     def test_subset_by_code_from_a_font_without_letters(self):
         font = self.icon_font([0x41, 0xE001, 0xE002])
         small = self.outputs("font.subset.characters@1", font, {"text": "ABC", "unicodes": "U+E002", "format": "ttf"})
