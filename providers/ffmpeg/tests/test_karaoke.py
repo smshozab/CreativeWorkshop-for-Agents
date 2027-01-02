@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 
+from fontTools.ttLib import TTFont
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 import adapter  # noqa: E402
@@ -167,7 +169,15 @@ class Karaoke(unittest.TestCase):
         self.assertNotIn("warnings", video["props"])
 
     def test_words_read_from_the_right_light_up_from_the_right(self):
-        video = self.make("[00:03.00]<00:03.00>\u06cc\u06c1 <00:04.00>\u0632\u0646\u062f\u06af\u06cc <00:05.00>\u062e\u0648\u0628\u0635\u0648\u0631\u062a<00:06.00>", lines=1)
+        text = "[00:03.00]<00:03.00>\u06cc\u06c1 <00:04.00>\u0632\u0646\u062f\u06af\u06cc <00:05.00>\u062e\u0648\u0628\u0635\u0648\u0631\u062a<00:06.00>"
+        # Not every computer has a font with Urdu letters. Only places are looked at, so any shape will do for them.
+        letters = os.path.join(self.tmp.name, "urdu.ttf")
+        with TTFont(os.path.join(adapter.FILES, "Poppins-ExtraBold.ttf")) as font:
+            for table in font["cmap"].tables:
+                if table.isUnicode():
+                    table.cmap.update({ord(char): table.cmap[ord("n")] for char in text if "\u0600" <= char <= "\u06ff"})
+            font.save(letters)
+        video = self.make(text, lines=1, inputs={"font": {"path": letters}})
         sung, waiting = self.look(video, 4.5)
         self.assertGreaterEqual(min(x for x, _ in sung), max(x for x, _ in waiting) - 3)
 
